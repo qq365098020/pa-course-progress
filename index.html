@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方方土PA课程进度</title>
+<style>
+  :root {
+    --bg: #fdf0f3;
+    --surface: #fff6f8;
+    --surface2: #fce8ed;
+    --border: #e8c4cc;
+    --accent: #c0475f;
+    --accent-light: #e8a0ae;
+    --accent-bg: rgba(192,71,95,0.08);
+    --text: #1a1215;
+    --text-mid: #4a3038;
+    --text-dim: #9a7880;
+    --green: #2e7d52;
+    --green-bg: rgba(46,125,82,0.08);
+    --green-border: #a8d4bc;
+    --note-bg: #fff3e0;
+    --note-border: #f0c070;
+    --note-text: #7a5520;
+    --radius: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+    min-height: 100vh;
+    padding-bottom: 80px;
+  }
+
+  /* 顶部进度条 */
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px 11px;
+    box-shadow: 0 2px 8px rgba(192,71,95,0.08);
+  }
+
+  .header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .app-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .count-badge {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-mid);
+  }
+
+  .count-badge span {
+    color: var(--accent);
+    font-size: 15px;
+  }
+
+  .bar-bg {
+    height: 6px;
+    background: var(--surface2);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-light), var(--accent));
+    border-radius: 3px;
+    transition: width 0.35s ease;
+    min-width: 0;
+  }
+
+  .pct-row {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  /* 阶段块 */
+  .stage {
+    margin: 20px 14px 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .stage-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 14px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .stage-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-light);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  .stage-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    flex: 1;
+  }
+
+  .stage-stat {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-dim);
+  }
+
+  .stage-stat.done { color: var(--green); }
+
+  /* 子分组标签 */
+  .sub-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-mid);
+    letter-spacing: 0.04em;
+    padding: 8px 14px 5px;
+    background: rgba(232,196,204,0.2);
+    border-bottom: 1px dashed var(--border);
+  }
+
+  /* 备注 */
+  .note {
+    font-size: 11px;
+    color: var(--note-text);
+    background: var(--note-bg);
+    border-left: 3px solid var(--note-border);
+    padding: 7px 12px;
+    line-height: 1.6;
+  }
+
+  /* 课程项 */
+  .lesson {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(232,196,204,0.4);
+    cursor: pointer;
+    transition: background 0.12s;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  .lesson:last-child { border-bottom: none; }
+
+  .lesson:active { background: var(--accent-bg); }
+
+  .lesson.watched {
+    background: var(--green-bg);
+    border-bottom-color: rgba(168,212,188,0.4);
+  }
+
+  .checkbox {
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--border);
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+    transition: all 0.18s;
+    background: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    color: transparent;
+  }
+
+  .lesson.watched .checkbox {
+    background: var(--green);
+    border-color: var(--green);
+    color: #fff;
+  }
+
+  .lesson-body { flex: 1; min-width: 0; }
+
+  .lesson-num {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-bottom: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lesson-title {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text);
+    transition: color 0.18s;
+    word-break: break-all;
+  }
+
+  .lesson.watched .lesson-title {
+    color: var(--text-dim);
+    text-decoration: line-through;
+    text-decoration-color: var(--accent-light);
+  }
+
+  .lesson-meta {
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--text-dim);
+    display: flex;
+    gap: 12px;
+  }
+
+  /* 附录 */
+  .appendix-header {
+    margin: 20px 14px 0;
+    padding: 8px 12px;
+    background: var(--note-bg);
+    border: 1px solid var(--note-border);
+    border-radius: var(--radius) var(--radius) 0 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--note-text);
+  }
+
+  .appendix-note {
+    margin: 0 14px;
+    padding: 6px 12px;
+    background: var(--note-bg);
+    border: 1px solid var(--note-border);
+    border-top: none;
+    font-size: 11px;
+    color: var(--note-text);
+    line-height: 1.6;
+  }
+
+  .appendix-body {
+    margin: 0 14px;
+    background: var(--surface);
+    border: 1px solid var(--note-border);
+    border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    overflow: hidden;
+  }
+
+  /* 统计栏 */
+  .stats-bar {
+    margin: 20px 14px 0;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    display: flex;
+    justify-content: space-around;
+    text-align: center;
+  }
+
+  .stat-item { flex: 1; }
+
+  .stat-num {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .stat-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  .stat-divider {
+    width: 1px;
+    background: var(--border);
+    margin: 4px 0;
+  }
+
+  /* 重置按钮 */
+  .reset-btn {
+    display: block;
+    margin: 20px auto 0;
+    padding: 10px 28px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--text-dim);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+
+  .reset-btn:hover {
+    border-color: var(--accent-light);
+    color: var(--accent);
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-row">
+    <div class="app-title">方方土 PA 课程进度</div>
+    <div class="count-badge"><span id="doneCount">0</span> / <span id="totalCount">0</span> 集</div>
+  </div>
+  <div class="bar-bg">
+    <div class="bar-fill" id="barFill" style="width:0%"></div>
+  </div>
+  <div class="pct-row">
+    <span>总进度</span>
+    <span id="pctText">0%</span>
+  </div>
+</div>
+
+<div id="app"></div>
+
+<script>
+const KEY = 'fftu_v2';
+
+const data = {
+  stages: [
+    {
+      id: 's1', label: '第一阶段', name: '地基',
+      subs: [
+        { label: '交易理念（7集）', lessons: [
+          { id:1,  t:'为什么亏损必然会发生？40—60定律', dur:'9:08',  pub:'2 years ago' },
+          { id:2,  t:'【交易心理学】对手盘&交易中的多解性', dur:'22:52', pub:'1 year ago' },
+          { id:3,  t:'【交易心理学】直播精华(2): 分享心路历程&全职交易的前提', dur:'9:53',  pub:'1 year ago' },
+          { id:4,  t:'【价格行为学】看对，做不对？交易者的强与弱', dur:'14:00', pub:'1 year ago' },
+          { id:5,  t:'【交易心理学】洗心革面，憎恨是更加强大的动力；知耻而后勇', dur:'11:06', pub:'1 year ago' },
+          { id:6,  t:'【价格行为学】金融交易是赌博吗？它和赌博有哪些区别？', dur:'25:14', pub:'1 year ago' },
+          { id:7,  t:'【价格行为学】正确的止损 vs. 臭止损', dur:'5:17',  pub:'1 year ago' },
+        ]},
+        { label: '踏上交易之路（9集）', lessons: [
+          { id:8,  t:'踏上交易之路(1): 培养正确的交易理念 & 如何开始学习', dur:'20:08', pub:'1 year ago' },
+          { id:9,  t:'踏上交易之路(2): 市场基础知识介绍', dur:'29:52', pub:'1 year ago' },
+          { id:10, t:'踏上交易之路(3): 止损(上)', dur:'32:10', pub:'1 year ago' },
+          { id:11, t:'踏上交易之路(4): 止损(中) —— 超级干货', dur:'53:32', pub:'1 year ago' },
+          { id:12, t:'踏上交易之路(5): 仓位管理', dur:'35:49', pub:'11 months ago' },
+          { id:13, t:'踏上交易之路(6): 止损(下)——1小时全程干货', dur:'1:05:52', pub:'9 months ago' },
+          { id:14, t:'踏上交易之路(7): 各类订单及其用法', dur:'43:25', pub:'6 months ago' },
+          { id:15, t:'踏上交易之路(8): 杜绝大亏的入场规则', dur:'48:21', pub:'6 months ago' },
+          { id:16, t:'踏上交易之路(9): 小账户实验，变大的正确理念，一周交易明细', dur:'18:06', pub:'3 months ago' },
+        ]},
+      ],
+      note: '※ 推荐优先观看列表100%为其他列表重复内容，已整体去掉'
+    },
+    {
+      id: 's2', label: '第二阶段', name: '技术核心（专题课独有，9集）',
+      subs: [
+        { label: '专题课独有内容', lessons: [
+          { id:17, t:'介绍阿尔布鲁克斯和他的视频课', dur:'28:25', pub:'2 years ago' },
+          { id:18, t:'蜡烛图: 每天都在看，却忽视了K线传达的真正信息', dur:'15:02', pub:'1 year ago' },
+          { id:19, t:'Market Cycle - 市场周期', dur:'28:18', pub:'2 years ago' },
+          { id:20, t:'市场周期的4个阶段，Q&A', dur:'1:08:17', pub:'1 year ago' },
+          { id:21, t:'顺势交易: 回调&数k线', dur:'45:48', pub:'2 years ago' },
+          { id:22, t:'回调&数K线(2): 逆势交易者离场', dur:'20:16', pub:'1 year ago' },
+          { id:23, t:'如何通过复盘训练提高自己的实盘能力', dur:'26:56', pub:'2 years ago' },
+          { id:24, t:'进阶训练: Trading View回放功能12月28号ES复盘', dur:'53:48', pub:'2 years ago' },
+          { id:25, t:'你们感兴趣的scalp(剥头皮)交易', dur:'19:27', pub:'2 years ago' },
+        ]},
+      ],
+      note: '※ 突破/信号K线/止盈/早盘/楔形/缺口等21集已归入各自专题，此处为独有内容'
+    },
+    {
+      id: 's3', label: '第三阶段', name: '信号K线专题',
+      subs: [
+        { label: '信号K线（6集）', lessons: [
+          { id:26, t:'信号K线 & 入场(1)', dur:'23:28', pub:'2 years ago' },
+          { id:27, t:'信号K线 & 入场(2)', dur:'23:18', pub:'2 years ago' },
+          { id:28, t:'信号专题(3): 系统交易v.s.主观交易', dur:'26:50', pub:'2 years ago' },
+          { id:29, t:'订单类型和应用(1): 最重要的Stop Order', dur:'22:08', pub:'2 years ago' },
+          { id:30, t:'订单类型和应用(2): 限价单和沃尔玛交易法', dur:'15:10', pub:'2 years ago' },
+          { id:31, t:'答疑(3): 背景&信号k', dur:'27:33', pub:'2 years ago' },
+        ]},
+        { label: '止盈目标位（2集）', lessons: [
+          { id:32, t:'止盈目标位(1): Measured Move', dur:'17:33', pub:'1 year ago' },
+          { id:33, t:'止盈目标位(2): 实际风险 & 实际盈亏比 Actual Risk', dur:'12:35', pub:'1 year ago' },
+        ]},
+      ],
+      note: '※ 答疑(3)同时在答疑列表，已在答疑列表标注去掉'
+    },
+    {
+      id: 's4', label: '第四阶段', name: '突破专题（5集）',
+      subs: [
+        { label: '突破专题', lessons: [
+          { id:34, t:'突破专题(1): 假突破', dur:'26:30', pub:'2 years ago' },
+          { id:35, t:'突破专题(2): 真突破', dur:'15:13', pub:'1 year ago' },
+          { id:36, t:'突破专题(3): 第二段陷阱 2nd Leg Trap', dur:'21:57', pub:'1 year ago' },
+          { id:37, t:'突破专题(4): 突破回测 Breakout Test', dur:'14:12', pub:'1 year ago' },
+          { id:38, t:'突破专题(5): Surprise Bars 惊喜K线 & 新手常见错误', dur:'13:34', pub:'1 year ago' },
+        ]},
+      ],
+      note: '※ 专题课列表中的突破(1-5)已在此保留，专题课不再重复'
+    },
+    {
+      id: 's5', label: '第五阶段', name: '缺口专题（4集）',
+      subs: [
+        { label: '缺口专题', lessons: [
+          { id:39, t:'中高级课程: 缺口(1)', dur:'32:34', pub:'2 years ago' },
+          { id:40, t:'缺口(跳空、实体)，判断趋势强弱。1月24号标普实盘&复盘', dur:'23:33', pub:'2 years ago' },
+          { id:41, t:'缺口的应用。2月5号标普实盘&复盘', dur:'34:35', pub:'2 years ago' },
+          { id:42, t:'两倍盈亏比？九倍！3月19号ES股指期货详细复盘', dur:'35:52', pub:'2 years ago' },
+        ]},
+      ],
+      note: '※ 第40/41集同时在ES每日复盘；第42集同时在ES复盘和专题课，均已去掉重复'
+    },
+    {
+      id: 's6', label: '第六阶段', name: '反转形态（3集）',
+      subs: [
+        { label: '楔形与抛物线反转', lessons: [
+          { id:43, t:'Wedge — 楔形反转(1)', dur:'35:27', pub:'2 years ago' },
+          { id:44, t:'Wedge — 楔形反转(2)', dur:'37:36', pub:'2 years ago' },
+          { id:45, t:'Parabolic Wedge — 抛物线反转', dur:'18:19', pub:'2 years ago' },
+        ]},
+      ],
+      note: '※ 反转形态列表中的边做边讲(2)(3)(7)已归入第九阶段'
+    },
+    {
+      id: 's7', label: '第七阶段', name: '早盘交易策略（7集）',
+      subs: [
+        { label: '早盘策略', lessons: [
+          { id:46, t:'早盘交易策略(1): 早盘的重要性&概率统计', dur:'26:03', pub:'2 years ago' },
+          { id:47, t:'早盘交易策略(2): Breakout Mode — 突破模式', dur:'19:36', pub:'2 years ago' },
+          { id:48, t:'早盘交易策略(3): 高开和低开的常见走势', dur:'30:52', pub:'2 years ago' },
+          { id:49, t:'早盘交易策略(4): 突破失败后的反转', dur:'19:52', pub:'2 years ago' },
+          { id:50, t:'早盘交易策略(5): 90分钟定理', dur:'26:43', pub:'2 years ago' },
+          { id:51, t:'关于早盘追涨。1月9号&10号标普实盘分析', dur:'27:16', pub:'2 years ago' },
+          { id:52, t:'各品种在美盘时段的早盘策略 #比特币 #外汇 #黄金 #原油', dur:'30:20', pub:'1 year ago' },
+        ]},
+      ],
+      note: '※ 专题课列表中早盘(1-5)已在此保留，不再重复'
+    },
+    {
+      id: 's8', label: '第八阶段', name: '观众成交记录&答疑（3集）',
+      subs: [
+        { label: '答疑', lessons: [
+          { id:53, t:'观众成交记录分析&答疑', dur:'27:20', pub:'2 years ago' },
+          { id:54, t:'观众成交记录分析&答疑(2)', dur:'30:21', pub:'2 years ago' },
+          { id:55, t:'答疑(4): #市场周期 #期权 #胜率&盈亏比', dur:'37:01', pub:'2 years ago' },
+        ]},
+      ],
+      note: '※ 答疑(3)已归入第三阶段信号K线专题（第31集），此处不再重复'
+    },
+    {
+      id: 's9', label: '第九阶段', name: '实盘边做边讲（32集）',
+      subs: [
+        { label: '⚠️ 按编号从小到大看，列表原始顺序是从新到旧', lessons: [
+          { id:56, t:'边做边讲(实验版): Bear Surprise少赚$3000', dur:'18:06', pub:'2 years ago' },
+          { id:57, t:'边做边讲(2): 无尽的回调。先亏$1500，再赚$4300', dur:'18:11', pub:'2 years ago' },
+          { id:58, t:'边做边讲(3): 从小反转到大反转，小赚$9600', dur:'25:17', pub:'2 years ago' },
+          { id:59, t:'边做边讲(4): 震荡区间小仓位赚$4350', dur:'22:43', pub:'2 years ago' },
+          { id:60, t:'边做边讲(5): 尽力了，先亏$2250，再赚$8100', dur:'26:14', pub:'2 years ago' },
+          { id:61, t:'边做边讲(6): 今天scalp和波段都有。耐心等待，坚定持有！！', dur:'28:25', pub:'2 years ago' },
+          { id:62, t:'边做边讲(7): 盘中大反转！宽通道+日内40号k线的威力', dur:'16:31', pub:'2 years ago' },
+          { id:63, t:'边做边讲(8): 如何应对不顺利？冷静处理，小赚$600脱身', dur:'16:29', pub:'2 years ago' },
+          { id:64, t:'边做边讲(9): 顺大逆小，经典盘中反转！', dur:'17:29', pub:'2 years ago' },
+          { id:65, t:'边做边讲(10)：勇敢牛牛，顺势追涨！冲鸭~~', dur:'20:41', pub:'2 years ago' },
+          { id:66, t:'边做边讲(11): 疯狂的FOMC！小仓位赚$12225', dur:'30:11', pub:'2 years ago' },
+          { id:67, t:'边做边讲(12): 遇到假突破了，执行力的重要性', dur:'11:39', pub:'1 year ago' },
+          { id:68, t:'边做边讲(13): 一个视频彻底搞懂震荡行情', dur:'15:16', pub:'1 year ago' },
+          { id:69, t:'边做边讲(14): 暴跌后的反转；职业交易员不会有情绪', dur:'11:49', pub:'1 year ago' },
+          { id:70, t:'边做边讲(15): 美国中概股，用期权建仓正股，白赚$12,000', dur:'24:08', pub:'1 year ago' },
+          { id:71, t:'边做边讲(16): 追涨被套，3种管理亏损的方法', dur:'15:24', pub:'1 year ago' },
+          { id:72, t:'边做边讲(17): A股也可以日内交易；演示如何剥头皮', dur:'10:11', pub:'1 year ago' },
+          { id:73, t:'边做边讲(18): 用期权追涨比特币 +$9550', dur:'15:35', pub:'1 year ago' },
+          { id:74, t:'边做边讲(19): 短期做空比特币，末日期权+$9009', dur:'22:42', pub:'1 year ago' },
+          { id:75, t:'边做边讲(20): 标普期权日内，小波段+$6831', dur:'19:06', pub:'1 year ago' },
+          { id:76, t:'边做边讲(21): 标普日内期权，剥头皮+$1980', dur:'11:32', pub:'1 year ago' },
+          { id:77, t:'边做边讲(22): 利润回撤$5000，坚定持有！最终盈利$17100', dur:'16:53', pub:'1 year ago' },
+          { id:78, t:'边做边讲(23): 追涨心爱的台积电！+$9550', dur:'13:42', pub:'1 year ago' },
+          { id:79, t:'边做边讲(24): 蛇年的第一笔交易！失望是交易的主旋律', dur:'27:14', pub:'1 year ago' },
+          { id:80, t:'边做边讲(25): 20年期美国国债，剥头皮+$5,850', dur:'21:18', pub:'11 months ago' },
+          { id:81, t:'边做边讲(26): 本周比特币的两笔交易 +$17,259 +$10,122', dur:'26:23', pub:'9 months ago' },
+          { id:82, t:'边做边讲(27): 继续做比特币，如何识别第2段陷阱？', dur:'14:15', pub:'9 months ago' },
+          { id:83, t:'边做边讲(28): 加速突破失败后的反转波段 +$13,232', dur:'22:13', pub:'9 months ago' },
+          { id:84, t:'边做边讲(29): 标普股指早盘剥头皮连续5笔', dur:'37:40', pub:'7 months ago' },
+          { id:85, t:'边做边讲(30): 如何建立优势？美国国债 +$7128', dur:'15:18', pub:'7 months ago' },
+          { id:86, t:'边做边讲(31)：白银抢购高潮，只赚到13万，失望离场', dur:'14:12', pub:'3 months ago' },
+          { id:87, t:'边做边讲(32)：黄金！单边上涨，只能做多，不能做空！', dur:'22:00', pub:'3 months ago' },
+        ]},
+      ],
+      note: '※ 边做边讲(2)(3)(7)同时属于反转形态列表，在此统一排入'
+    },
+  ],
+  appendix: {
+    note: '以下3集为最新内容，第九阶段看完后顺手接着看即可',
+    lessons: [
+      { id:88, t:'边做边讲(33)：新年快乐！关注两只美股科技巨头，建立观察仓位', dur:'15:40', pub:'2 months ago' },
+      { id:89, t:'小账户情况更新，做到100万了', dur:'2:40', pub:'1 month ago' },
+      { id:90, t:'边做边讲(34)：美股连续4笔交易合集，如何应对不顺利', dur:'24:09', pub:'2 days ago' },
+    ]
+  }
+};
+
+// 计算总数（主线87 + 附录3 = 90）
+const mainTotal = data.stages.reduce((s, st) => s + st.subs.reduce((s2, sub) => s2 + sub.lessons.length, 0), 0);
+const appendixTotal = data.appendix.lessons.length;
+const total = mainTotal + appendixTotal;
+
+let progress = {};
+try { progress = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+
+function save() { localStorage.setItem(KEY, JSON.stringify(progress)); }
+
+function done() { return Object.values(progress).filter(Boolean).length; }
+
+function updateHeader() {
+  const d = done();
+  const pct = total ? Math.round(d / total * 100) : 0;
+  document.getElementById('doneCount').textContent = d;
+  document.getElementById('totalCount').textContent = total;
+  document.getElementById('barFill').style.width = pct + '%';
+  document.getElementById('pctText').textContent = pct + '%';
+}
+
+function makeLessonEl(lesson, stageEl, stageData) {
+  const el = document.createElement('div');
+  el.className = 'lesson' + (progress[lesson.id] ? ' watched' : '');
+  el.innerHTML = `
+    <div class="checkbox">${progress[lesson.id] ? '✓' : ''}</div>
+    <div class="lesson-body">
+      <div class="lesson-num"># ${lesson.id}</div>
+      <div class="lesson-title">${lesson.t}</div>
+      <div class="lesson-meta"><span>⏱ ${lesson.dur}</span><span>📅 ${lesson.pub}</span></div>
+    </div>`;
+  el.addEventListener('click', () => {
+    progress[lesson.id] = !progress[lesson.id];
+    save();
+    el.classList.toggle('watched', !!progress[lesson.id]);
+    el.querySelector('.checkbox').textContent = progress[lesson.id] ? '✓' : '';
+    if (stageEl && stageData) updateStageStat(stageEl, stageData);
+    updateHeader();
+    updateStats();
+  });
+  return el;
+}
+
+function updateStageStat(stageEl, stageData) {
+  const ids = stageData.subs.flatMap(s => s.lessons.map(l => l.id));
+  const d = ids.filter(id => progress[id]).length;
+  const el = stageEl.querySelector('.stage-stat');
+  el.textContent = `${d}/${ids.length}`;
+  el.className = 'stage-stat' + (d === ids.length ? ' done' : '');
+}
+
+function updateStats() {
+  const d = done();
+  document.getElementById('statDone').textContent = d;
+  document.getElementById('statLeft').textContent = total - d;
+  const mainDone = data.stages.reduce((s, st) =>
+    s + st.subs.flatMap(sub => sub.lessons).filter(l => progress[l.id]).length, 0);
+  document.getElementById('statMain').textContent = mainDone + '/' + mainTotal;
+}
+
+function render() {
+  const app = document.getElementById('app');
+
+  // 统计栏
+  const stats = document.createElement('div');
+  stats.className = 'stats-bar';
+  stats.innerHTML = `
+    <div class="stat-item"><div class="stat-num" id="statDone">0</div><div class="stat-label">已完成</div></div>
+    <div class="stat-divider"></div>
+    <div class="stat-item"><div class="stat-num" id="statLeft">${total}</div><div class="stat-label">待观看</div></div>
+    <div class="stat-divider"></div>
+    <div class="stat-item"><div class="stat-num" id="statMain">0/${mainTotal}</div><div class="stat-label">主线进度</div></div>`;
+  app.appendChild(stats);
+
+  // 各阶段
+  data.stages.forEach(st => {
+    const stageEl = document.createElement('div');
+    stageEl.className = 'stage';
+
+    const hdr = document.createElement('div');
+    hdr.className = 'stage-header';
+    hdr.innerHTML = `
+      <span class="stage-label">${st.label}</span>
+      <span class="stage-name">${st.name}</span>
+      <span class="stage-stat"></span>`;
+    stageEl.appendChild(hdr);
+
+    if (st.note) {
+      const note = document.createElement('div');
+      note.className = 'note';
+      note.textContent = st.note;
+      stageEl.appendChild(note);
+    }
+
+    st.subs.forEach(sub => {
+      const subLbl = document.createElement('div');
+      subLbl.className = 'sub-label';
+      subLbl.textContent = sub.label;
+      stageEl.appendChild(subLbl);
+      sub.lessons.forEach(l => stageEl.appendChild(makeLessonEl(l, stageEl, st)));
+    });
+
+    updateStageStat(stageEl, st);
+    app.appendChild(stageEl);
+  });
+
+  // 附录
+  const aHdr = document.createElement('div');
+  aHdr.className = 'appendix-header';
+  aHdr.textContent = '📌 附录：待补充内容（3集）';
+  app.appendChild(aHdr);
+
+  const aNote = document.createElement('div');
+  aNote.className = 'appendix-note';
+  aNote.textContent = data.appendix.note;
+  app.appendChild(aNote);
+
+  const aBody = document.createElement('div');
+  aBody.className = 'appendix-body';
+  data.appendix.lessons.forEach(l => aBody.appendChild(makeLessonEl(l, null, null)));
+  app.appendChild(aBody);
+
+  // 重置按钮
+  const btn = document.createElement('button');
+  btn.className = 'reset-btn';
+  btn.textContent = '重置所有进度';
+  btn.onclick = () => {
+    if (confirm('确定要清空所有进度记录吗？')) {
+      progress = {};
+      save();
+      app.innerHTML = '';
+      render();
+      updateHeader();
+      updateStats();
+    }
+  };
+  app.appendChild(btn);
+
+  updateStats();
+}
+
+render();
+updateHeader();
+</script>
+</body>
+</html>
